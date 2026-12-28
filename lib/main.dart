@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   runApp(MainApp());
@@ -18,29 +17,9 @@ class _MainAppState extends State<MainApp> {
   String calculatedvalue = "";
   String operator = "";
 
-  Future<void> saveResult() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('last_result', inputvalue);
-  }
-
-  Future<void> loadResult() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    setState(() {
-      inputvalue = prefs.getString('last_result') ?? "";
-    });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    loadResult();
-  }
-
   @override
   Widget build(BuildContext context) {
     size = MediaQuery.of(context).size.width / 5;
-
     return MaterialApp(
       home: Scaffold(
         backgroundColor: Colors.black,
@@ -109,6 +88,7 @@ class _MainAppState extends State<MainApp> {
           setState(() {
             calculatedvalue = inputvalue;
             inputvalue = "";
+
             operator = text;
           });
         } else if (text == "=") {
@@ -126,8 +106,6 @@ class _MainAppState extends State<MainApp> {
               inputvalue = (calc / input).toString();
             }
           });
-
-          saveResult();
         } else {
           setState(() {
             inputvalue = inputvalue + text;
