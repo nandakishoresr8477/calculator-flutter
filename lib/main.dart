@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   runApp(MainApp());
@@ -16,10 +17,32 @@ class _MainAppState extends State<MainApp> {
   String inputvalue = "";
   String calculatedvalue = "";
   String operator = "";
+  List<String> history = [];
+
+  Future<void> loadHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    setState(() {
+      history = prefs.getStringList('history') ?? [];
+    });
+  }
+
+  Future<void> saveHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setStringList('history', history);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    loadHistory();
+  }
 
   @override
   Widget build(BuildContext context) {
     size = MediaQuery.of(context).size.width / 5;
+
     return MaterialApp(
       home: Scaffold(
         backgroundColor: Colors.black,
@@ -69,6 +92,40 @@ class _MainAppState extends State<MainApp> {
               ],
             ),
             calcButton("clear", Colors.black),
+            Container(
+              padding: EdgeInsets.all(15),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "History",
+                    style: TextStyle(color: Colors.white, fontSize: 25),
+                  ),
+                  ...history.reversed.map(
+                    (item) => Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Text(
+                        item,
+                        style: TextStyle(color: Colors.white, fontSize: 18),
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      setState(() {
+                        history.clear();
+                      });
+
+                      await saveHistory();
+                    },
+                    child: Text(
+                      "Clear History",
+                      style: TextStyle(color: Colors.red),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -77,7 +134,7 @@ class _MainAppState extends State<MainApp> {
 
   Widget calcButton(String text, Color bgcolor) {
     return InkWell(
-      onTap: () {
+      onTap: () async {
         if (text == "clear") {
           setState(() {
             inputvalue = "";
@@ -88,14 +145,29 @@ class _MainAppState extends State<MainApp> {
           setState(() {
             calculatedvalue = inputvalue;
             inputvalue = "";
-
             operator = text;
           });
         } else if (text == "=") {
-          setState(() {
-            double calc = double.parse(calculatedvalue);
-            double input = double.parse(inputvalue);
+          final calc = double.tryParse(calculatedvalue);
+          final input = double.tryParse(inputvalue);
+          if (calc == null || input == null || operator.isEmpty) {
+            return;
+          }
 
+          if (operator == "/" && input == 0) {
+            setState(() {
+              inputvalue = "Error";
+              calculatedvalue = "";
+              operator = "";
+            });
+            return;
+          }
+
+          String first = calculatedvalue;
+          String second = inputvalue;
+          String currentOperator = operator;
+
+          setState(() {
             if (operator == "+") {
               inputvalue = (calc + input).toString();
             } else if (operator == "-") {
@@ -105,10 +177,20 @@ class _MainAppState extends State<MainApp> {
             } else if (operator == "/") {
               inputvalue = (calc / input).toString();
             }
+
+            history.add("$first $currentOperator $second = $inputvalue");
+            calculatedvalue = "";
+            operator = "";
           });
+
+          await saveHistory();
         } else {
           setState(() {
-            inputvalue = inputvalue + text;
+            if (inputvalue == "Error") {
+              inputvalue = text;
+            } else {
+              inputvalue = inputvalue + text;
+            }
           });
         }
       },
